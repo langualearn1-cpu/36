@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top Goal 3 - Unit 2 Interactive Flipbook Test</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tone.js for synthesized playful sound effects (no external audio files) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <!-- Google Fonts: Cairo (Arabic) + Fredoka & Nunito (Playful English) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================================
+       BASE THEME & TYPOGRAPHY
+       ========================================================================= */
+    :root {
+      --forest-dark: #3f6a2e;
+      --forest-main: #5d8c42;
+      --forest-light: #e9f3df;
+      --warm-paper: #fffdf5;
+      --warm-cream: #f8f1dc;
+      --accent-orange: #e67e22;
+      --accent-coral: #d8643a;
+      --accent-gold: #f5a623;
+      --accent-teal: #3f849a;
+      --ink-blue: #2563eb;
+      --ink-green: #16a34a;
+      --ink-red: #dc2626;
+      --text-dark: #2a332b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', sans-serif;
+      color: var(--text-dark);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(167, 211, 134, 0.35) 0%, transparent 40%),
+        radial-gradient(circle at 88% 82%, rgba(246, 195, 114, 0.35) 0%, transparent 45%),
+        linear-gradient(135deg, #e7efe0 0%, #f5ebd2 52%, #e2edd9 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Toggleable Arabic translation visibility */
+    body.hide-translations .trans-el {
+      display: none !important;
+    }
+
+    .font-en {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      direction: ltr;
+    }
+
+    .font-display-en {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+      direction: ltr;
+    }
+
+    /* =========================================================================
+       3D FLIPBOOK STAGE & PAGE PHYSICS
+       ========================================================================= */
+    .book-viewport {
+      position: relative;
+      width: 100%;
+      max-width: 880px;
+      padding: 0.5rem 0.75rem;
+      perspective: 2200px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+    }
+
+    .book-shell {
+      position: relative;
+      width: 100%;
+      height: clamp(540px, 75vh, 710px);
+      transform-style: preserve-3d;
+      filter: drop-shadow(0 22px 28px rgba(45, 62, 34, 0.22));
+    }
+
+    .book-stack-underlay {
+      position: absolute;
+      inset: 6px -6px -8px 8px;
+      background: repeating-linear-gradient(
+        to bottom,
+        #f2e9d0 0px,
+        #f2e9d0 2px,
+        #dfd3b3 3px
+      );
+      border-radius: 10px 22px 22px 10px;
+      border: 2px solid #c5b692;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .book-hardcover-back {
+      position: absolute;
+      inset: 10px -10px -12px 2px;
+      background: linear-gradient(145deg, #4b7837, #365927);
+      border-radius: 12px 24px 24px 12px;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .book-spine {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 24px;
+      background: linear-gradient(90deg, #325423 0%, #5a8c41 45%, #3d652b 85%, rgba(0, 0, 0, 0.18) 100%);
+      border-radius: 12px 0 0 12px;
+      z-index: 50;
+      pointer-events: none;
+      box-shadow: inset -3px 0 6px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      align-items: center;
+      padding: 20px 0;
+    }
+
+    .spine-ring {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff9e6, #d4b06a);
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .book-leaf {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 0.85s cubic-bezier(0.645, 0.045, 0.355, 1), opacity 0.45s ease;
+      will-change: transform;
+      border-radius: 10px 22px 22px 10px;
+    }
+
+    .book-leaf.flipped {
+      transform: rotateY(-178deg);
+      pointer-events: none;
+    }
+
+    .book-leaf::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 10px 22px 22px 10px;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0) 14%, rgba(255, 255, 255, 0) 75%, rgba(0, 0, 0, 0.06) 100%);
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      z-index: 20;
+    }
+
+    .page-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 10px 22px 22px 10px;
+      overflow: hidden;
+    }
+
+    .page-front {
+      background: var(--warm-paper);
+      background-image: radial-gradient(rgba(93, 140, 66, 0.06) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border: 2px solid #dfd4b7;
+      padding-left: 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(135deg, #f5ecd3 0%, #ebe0c0 100%);
+      border: 2px solid #d5c7a3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.96;
+    }
+
+    .book-leaf.settled-flipped {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .page-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem 1.25rem 1.4rem 1.25rem;
+      scrollbar-width: thin;
+      scrollbar-color: #b7c9a6 transparent;
+    }
+
+    .page-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .page-scroll::-webkit-scrollbar-thumb {
+      background-color: #b7c9a6;
+      border-radius: 999px;
+    }
+
+    .corner-flip-hint {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 58px;
+      height: 58px;
+      cursor: pointer;
+      z-index: 30;
+      overflow: hidden;
+      border-bottom-right-radius: 20px;
+    }
+
+    .corner-flip-hint::before {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 0 38px 38px;
+      border-color: transparent transparent #e6dbb8 transparent;
+      box-shadow: -4px -4px 8px rgba(0, 0, 0, 0.12);
+      transition: all 0.25s ease;
+      border-top-left-radius: 8px;
+    }
+
+    .corner-flip-hint:hover::before {
+      border-width: 0 0 54px 54px;
+      border-color: transparent transparent #f5d78e transparent;
+    }
+
+    /* =========================================================================
+       HAND-DRAWN "CIRCLE THE CORRECT ANSWER" SVG MECHANIC
+       ========================================================================= */
+    .choice-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.48rem 0.9rem;
+      background: #ffffff;
+      border: 2px solid #d7dfc8;
+      border-radius: 999px;
+      font-family: 'Nunito', sans-serif;
+      font-weight: 800;
+      font-size: 0.92rem;
+      color: #2f3b30;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+      user-select: none;
+      direction: ltr;
+    }
+
+    .choice-btn:hover:not(.locked) {
+      transform: translateY(-2px) scale(1.03);
+      border-color: #79a95c;
+      background: #f8fcf4;
+      box-shadow: 0 4px 10px rgba(93, 140, 66, 0.16);
+    }
+
+    .choice-btn:active:not(.locked) {
+      transform: scale(0.96);
+    }
+
+    .choice-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #edf5e4;
+      color: #467332;
+      font-weight: 900;
+      font-size: 0.82rem;
+      flex-shrink: 0;
+    }
+
+    .choice-ar {
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #64748b;
+      direction: rtl;
+    }
+
+    .circle-svg {
+      position: absolute;
+      inset: -8px -10px;
+      width: calc(100% + 20px);
+      height: calc(100% + 16px);
+      pointer-events: none;
+      overflow: visible;
+      z-index: 15;
+    }
+
+    .circle-path {
+      fill: none;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      transition: stroke-dashoffset 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .choice-btn.circled-exam {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .choice-btn.circled-exam .circle-path {
+      stroke: #2563eb;
+      stroke-dashoffset: 0;
+    }
+
+    .choice-btn.circled-correct {
+      background: #ecfdf5;
+      border-color: #86efac;
+      color: #14532d;
+    }
+    .choice-btn.circled-correct .choice-letter {
+      background: #22c55e;
+      color: #ffffff;
+    }
+    .choice-btn.circled-correct .circle-path {
+      stroke: #16a34a;
+      stroke-dashoffset: 0;
+    }
+
+    .choice-btn.circled-wrong {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #7f1d1d;
+      animation: playfulWobble 0.42s ease;
+    }
+    .choice-btn.circled-wrong .choice-letter {
+      background: #ef4444;
+      color: #ffffff;
+    }
+    .choice-btn.circled-wrong .circle-path {
+      stroke: #dc2626;
+      stroke-dashoffset: 0;
+    }
+
+    .choice-btn.reveal-correct {
+      background: #f0fdf4;
+      border-color: #4ade80;
+    }
+    .choice-btn.reveal-correct .circle-path {
+      stroke: #16a34a;
+      stroke-dasharray: 10 8;
+      stroke-dashoffset: 0;
+    }
+
+    .blank-slot {
+      display: inline-block;
+      min-width: 72px;
+      padding: 0 8px;
+      margin: 0 3px;
+      border-bottom: 2.5px dashed #c78b3a;
+      color: #2563eb;
+      font-weight: 900;
+      text-align: center;
+      transition: all 0.25s ease;
+    }
+
+    .blank-slot.filled-correct {
+      border-bottom-color: #16a34a;
+      color: #15803d;
+      background: #dcfce7;
+      border-radius: 6px;
+    }
+
+    .blank-slot.filled-wrong {
+      border-bottom-color: #dc2626;
+      color: #b91c1c;
+      background: #fee2e2;
+      border-radius: 6px;
+    }
+
+    /* =========================================================================
+       PLAYFUL ANIMATIONS & BUTTONS
+       ========================================================================= */
+    @keyframes playfulWobble {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px) rotate(-1.5deg); }
+      45% { transform: translateX(6px) rotate(1.5deg); }
+      70% { transform: translateX(-4px) rotate(-1deg); }
+      85% { transform: translateX(3px); }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(2deg); }
+    }
+
+    @keyframes popStar {
+      0% { transform: translate(0, 0) scale(0.3) rotate(0deg); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(1.25) rotate(140deg); opacity: 0; }
+    }
+
+    .animate-float {
+      animation: floatSlow 3.4s ease-in-out infinite;
+    }
+
+    .sparkle-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      font-size: 1.25rem;
+      animation: popStar 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .btn-3d {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      font-weight: 800;
+      border-radius: 16px;
+      padding: 0.65rem 1.25rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+      user-select: none;
+    }
+
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    .btn-3d:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-green {
+      background: linear-gradient(180deg, #6fa84d 0%, #528436 100%);
+      color: #ffffff;
+      border: 2px solid #3f6a28;
+      box-shadow: 0 5px 0 #375d22, 0 8px 14px rgba(55, 93, 34, 0.25);
+    }
+    .btn-green:active:not(:disabled) {
+      box-shadow: 0 2px 0 #375d22;
+    }
+
+    .btn-orange {
+      background: linear-gradient(180deg, #f7a432 0%, #df7418 100%);
+      color: #ffffff;
+      border: 2px solid #b8580c;
+      box-shadow: 0 5px 0 #a14b08, 0 8px 14px rgba(184, 88, 12, 0.28);
+    }
+    .btn-orange:active:not(:disabled) {
+      box-shadow: 0 2px 0 #a14b08;
+    }
+
+    .btn-cream {
+      background: linear-gradient(180deg, #ffffff 0%, #f5ebd2 100%);
+      color: #3d5232;
+      border: 2px solid #c9ba93;
+      box-shadow: 0 4px 0 #b8a67b;
+    }
+    .btn-cream:active:not(:disabled) {
+      box-shadow: 0 1px 0 #b8a67b;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    .letter-tile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 40px;
+      border-radius: 10px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: #ffffff;
+      border: 2px solid #d5ccb1;
+      color: #2f3b30;
+      box-shadow: 0 3px 0 #d5ccb1;
+    }
+
+    .letter-tile.missing {
+      background: #fff7ed;
+      border: 2px dashed #f59e0b;
+      color: #d97706;
+      box-shadow: none;
+    }
+
+    .letter-tile.filled {
+      background: #ecfdf5;
+      border: 2px solid #22c55e;
+      color: #15803d;
+      box-shadow: 0 3px 0 #16a34a;
+      transform: scale(1.06);
+      transition: all 0.25s ease;
+    }
+
+    @media (max-width: 640px) {
+      .book-shell {
+        height: clamp(500px, 73vh, 650px);
+      }
+      .book-spine {
+        width: 16px;
+      }
+      .page-front {
+        padding-left: 16px;
+      }
+      .page-scroll {
+        padding: 0.75rem 0.85rem 1.25rem 0.85rem;
+      }
+      .choice-btn {
+        padding: 0.4rem 0.72rem;
+        font-size: 0.85rem;
+      }
+      .letter-tile {
+        width: 28px;
+        height: 34px;
+        font-size: 1.1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- =========================================================================
+       TOP HUD BAR (Progress, Translation Toggle, Explain All, Mode, Sound)
+       ========================================================================= -->
+  <header class="w-full max-w-[880px] px-3 pt-2.5 pb-1 z-40">
+    <div class="bg-white/90 backdrop-blur-md border-2 border-[#d5dec7] rounded-2xl px-3 py-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand + Page Label -->
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#5d8c42] text-white text-lg shadow-inner">📘</span>
+        <div class="leading-tight">
+          <div class="text-xs font-extrabold text-[#4b7533] flex items-center gap-1.5">
+            <span class="font-display-en">Top Goal 3</span>
+            <span>•</span>
+            <span id="hud-page-title">القراءة (Reading 1)</span>
+          </div>
+          <div class="text-[11px] text-slate-500 font-bold">مترجم مع شرح الحل التفاعلي</div>
+        </div>
+      </div>
+
+      <!-- Progress Pill -->
+      <div class="flex items-center gap-2 flex-1 max-w-[200px] min-w-[120px]">
+        <div class="w-full bg-[#e9f0df] h-3 rounded-full overflow-hidden border border-[#cddbbd]">
+          <div id="progress-bar" class="h-full bg-gradient-to-l from-[#5d8c42] to-[#8cc63f] rounded-full transition-all duration-500" style="width: 0%;"></div>
+        </div>
+        <span id="progress-text" class="text-xs font-black text-[#466c31] whitespace-nowrap">0 / 17</span>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <!-- Arabic Translation Toggle -->
+        <button id="trans-toggle" type="button" onclick="toggleTranslations()" title="إظهار أو إخفاء الترجمة العربية"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-[11px] font-black transition cursor-pointer">
+          <span>🌐</span>
+          <span>الترجمة</span>
+        </button>
+
+        <!-- Show/Hide All Explanations Toggle -->
+        <button id="explain-all-toggle" type="button" onclick="toggleAllExplanations()" title="إظهار أو إخفاء شرح الحل لجميع الأسئلة"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-black transition cursor-pointer">
+          <span>💡</span>
+          <span>شرح الكل</span>
+        </button>
+
+        <!-- Instant vs Exam Mode -->
+        <div class="inline-flex items-center bg-[#f3f7ed] border border-[#cfdcbd] rounded-xl p-0.5 text-[11px] font-black">
+          <button type="button" id="mode-fun-btn" onclick="setGameMode('instant')"
+            class="px-2 py-1 rounded-lg bg-[#5d8c42] text-white transition cursor-pointer">✨ فوري</button>
+          <button type="button" id="mode-exam-btn" onclick="setGameMode('exam')"
+            class="px-2 py-1 rounded-lg text-slate-600 hover:text-slate-800 transition cursor-pointer">📝 اختبار</button>
+        </div>
+
+        <div id="live-score-pill" class="hidden md:inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-800 px-2.5 py-1 rounded-xl text-xs font-black">
+          <span>⭐</span>
+          <span id="hud-score-val">0</span>
+          <span class="text-amber-600/80">/ 17</span>
+        </div>
+
+        <button id="sound-toggle" type="button" title="تشغيل/كتم الصوت"
+          class="w-8 h-8 rounded-xl bg-[#f3f7ed] hover:bg-[#e5efd8] border border-[#cfdcbd] flex items-center justify-center text-sm transition cursor-pointer">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       3D INTERACTIVE FLIPBOOK STAGE
+       ========================================================================= -->
+  <main class="book-viewport" id="book-viewport">
+    <div class="book-shell" id="book-shell">
+      <div class="book-hardcover-back"></div>
+      <div class="book-stack-underlay"></div>
+
+      <div class="book-spine" aria-hidden="true">
+        <span class="spine-ring"></span>
+        <span class="spine-ring"></span>
+        <span class="spine-ring"></span>
+        <span class="spine-ring"></span>
+        <span class="spine-ring"></span>
+        <span class="spine-ring"></span>
+        <span class="spine-ring"></span>
+      </div>
+
+      <!-- ===================================================================
+           PAGE 0: SECTION A - READING COMPREHENSION (PASSAGE + Q1 to Q3)
+           =================================================================== -->
+      <section class="book-leaf" data-page="0" id="leaf-0">
+        <div class="page-face page-front">
+          <div class="page-scroll space-y-3">
+            <!-- Section Header -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#5d8c42] text-white px-4 py-2 rounded-2xl shadow-sm">
+              <div class="flex items-center gap-2 font-display-en">
+                <span class="bg-white text-[#487330] w-7 h-7 rounded-lg flex items-center justify-center font-black">A</span>
+                <span class="font-bold text-base sm:text-lg">Reading Comprehension</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="bg-[#fff7dc] text-[#4c6c2d] text-xs font-black px-2.5 py-1 rounded-full font-en">5 Marks</span>
+                <span class="text-xs font-extrabold opacity-90">صفحة 1</span>
+              </div>
+            </div>
+
+            <!-- Compact Student Info Strip -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-[#fdf8ea] border border-[#e3d6b4] rounded-2xl px-3 py-2">
+              <div class="flex items-center gap-2">
+                <label for="student-name" class="text-xs font-black text-[#4d6e34] whitespace-nowrap">الاسم:</label>
+                <input id="student-name" type="text" placeholder="اكتب اسمك هنا..."
+                  class="w-full px-2.5 py-1 rounded-xl border border-[#d8ccb0] focus:border-[#5d8c42] focus:outline-none text-xs font-bold bg-white" />
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="student-class" class="text-xs font-black text-[#4d6e34] whitespace-nowrap">الصف:</label>
+                <input id="student-class" type="text" placeholder="مثال: السادس / أ"
+                  class="w-full px-2.5 py-1 rounded-xl border border-[#d8ccb0] focus:border-[#5d8c42] focus:outline-none text-xs font-bold bg-white" />
+              </div>
+            </div>
+
+            <!-- Reading Passage Card + Arabic Translation -->
+            <div class="bg-[#fffdf7] border-2 border-[#c8d8b5] rounded-2xl p-3.5 shadow-sm space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-black text-[#477131] bg-[#ebf4e0] px-2.5 py-1 rounded-lg">
+                  📖 اقرأ القطعة ثم ضع دائرة حول الإجابة الصحيحة
+                </span>
+                <button type="button" onclick="speakPassage()" id="speak-btn"
+                  class="inline-flex items-center gap-1.5 bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 px-3 py-1 rounded-full text-xs font-extrabold transition cursor-pointer">
+                  <span>🔊</span>
+                  <span>استمع للنص (Listen)</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center" dir="ltr">
+                <p class="md:col-span-7 font-en text-[14.5px] sm:text-[15.5px] leading-relaxed font-bold text-[#2f3b30] bg-[#f8fbf3] p-3 rounded-xl border border-[#e3ecd7]">
+                  The forest is a wonderful place where many wild animals live. It is usually <span class="text-[#3f7a2c]">cool and rainy</span>. Eagles build their nests in tall trees, and butterflies fly from flower to flower. Many insects and animals find food and shelter in the forest. People should look after forests because they are important homes for many living creatures.
+                </p>
+
+                <!-- Custom Illustrated Forest SVG -->
+                <div class="md:col-span-5 rounded-xl overflow-hidden border-2 border-[#cfe0b9] bg-[#dff1d5]">
+                  <svg viewBox="0 0 260 155" class="w-full h-auto block">
+                    <rect width="260" height="155" fill="#d9f0f7"/>
+                    <ellipse cx="52" cy="30" rx="28" ry="14" fill="#ffffff"/>
+                    <ellipse cx="72" cy="34" rx="22" ry="12" fill="#f1f5f9"/>
+                    <g stroke="#38bdf8" stroke-width="2" stroke-linecap="round">
+                      <line x1="42" y1="48" x2="39" y2="55"/>
+                      <line x1="56" y1="50" x2="53" y2="57"/>
+                      <line x1="70" y1="48" x2="67" y2="55"/>
+                    </g>
+                    <path d="M0,120 Q70,95 140,115 T260,110 L260,155 L0,155 Z" fill="#84bc58"/>
+                    <path d="M0,132 Q90,118 180,132 T260,126 L260,155 L0,155 Z" fill="#639a3e"/>
+                    <rect x="200" y="55" width="20" height="82" rx="4" fill="#8b5a2b"/>
+                    <path d="M200,82 L175,68" stroke="#8b5a2b" stroke-width="7" stroke-linecap="round"/>
+                    <circle cx="195" cy="34" r="32" fill="#4f8533"/>
+                    <circle cx="226" cy="40" r="28" fill="#5e993e"/>
+                    <circle cx="170" cy="48" r="24" fill="#69a845"/>
+                    <ellipse cx="180" cy="67" rx="16" ry="6" fill="#9a6324"/>
+                    <ellipse cx="180" cy="56" rx="8" ry="10" fill="#5c3a21"/>
+                    <circle cx="180" cy="45" r="6" fill="#ffffff"/>
+                    <polygon points="174,45 168,47 174,49" fill="#f59e0b"/>
+                    <ellipse cx="136" cy="116" rx="17" ry="10" fill="#c68642"/>
+                    <rect x="123" y="122" width="4" height="17" rx="2" fill="#9f662d"/>
+                    <rect x="145" y="122" width="4" height="17" rx="2" fill="#9f662d"/>
+                    <rect x="120" y="99" width="7" height="18" rx="3" fill="#c68642"/>
+                    <circle cx="122" cy="96" r="8" fill="#c68642"/>
+                    <circle cx="120" cy="95" r="1.6" fill="#1f2937"/>
+                    <path d="M120,89 L115,80 M124,89 L129,80" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="134" cy="114" r="2" fill="#fde68a"/>
+                    <circle cx="141" cy="116" r="2" fill="#fde68a"/>
+                    <g transform="translate(68,85)">
+                      <ellipse cx="-6" cy="0" rx="6" ry="4" fill="#fb923c"/>
+                      <ellipse cx="6" cy="0" rx="6" ry="4" fill="#fb923c"/>
+                      <rect x="-1.5" y="-5" width="3" height="10" rx="1.5" fill="#451a03"/>
+                    </g>
+                    <g transform="translate(36,136)">
+                      <circle cx="0" cy="-6" r="4.5" fill="#f472b6"/>
+                      <circle cx="0" cy="-6" r="2" fill="#fde047"/>
+                      <circle cx="22" cy="-2" r="4.5" fill="#fb7185"/>
+                      <circle cx="22" cy="-2" r="2" fill="#fde047"/>
+                      <circle cx="44" cy="-7" r="4.5" fill="#a78bfa"/>
+                      <circle cx="44" cy="-7" r="2" fill="#fde047"/>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Arabic Translation of Passage -->
+              <div class="trans-el bg-[#fef9eb] border border-[#ebd7a7] rounded-xl p-3 text-xs sm:text-[13.5px] leading-relaxed font-bold text-[#5c4218]">
+                <span class="inline-block bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded-md font-black ml-1.5">🌐 الترجمة:</span>
+                الغابة مكان رائع يعيش فيه العديد من الحيوانات البرية. عادةً ما يكون الجو فيها <span class="text-[#3f7a2c] font-black">بارداً وممطراً</span>. تبني النسور أعشاشها في الأشجار العالية، وتطير الفراشات من زهرة إلى أخرى. تجد العديد من الحشرات والحيوانات الطعام والمأوى في الغابة. يجب على الناس الاعتناء بالغابات لأنها مواطن مهمة للعديد من الكائنات الحية.
+              </div>
+            </div>
+
+            <!-- Reading Questions 1 to 3 -->
+            <div id="questions-page-1" class="space-y-3"></div>
+          </div>
+          <div class="corner-flip-hint" onclick="nextPage()" title="اقلب الصفحة"></div>
+        </div>
+        <div class="page-face page-back"></div>
+      </section>
+
+      <!-- ===================================================================
+           PAGE 1: SECTION A CONTINUED (Q4 & Q5) + ENCOURAGEMENT
+           =================================================================== -->
+      <section class="book-leaf" data-page="1" id="leaf-1">
+        <div class="page-face page-front">
+          <div class="page-scroll space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#5d8c42] text-white px-4 py-2 rounded-2xl shadow-sm">
+              <div class="flex items-center gap-2 font-display-en">
+                <span class="bg-white text-[#487330] w-7 h-7 rounded-lg flex items-center justify-center font-black">A</span>
+                <span class="font-bold text-base sm:text-lg">Reading Comprehension (Part 2)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="togglePassageModal(true)"
+                  class="bg-amber-300 hover:bg-amber-200 text-[#452b05] text-xs font-black px-3 py-1 rounded-full transition cursor-pointer">
+                  📖 عرض القطعة وترجمتها
+                </button>
+                <span class="text-xs font-extrabold opacity-90">صفحة 2</span>
+              </div>
+            </div>
+
+            <div class="bg-[#fdf6e2] border-2 border-[#ebd5a2] rounded-2xl px-4 py-2.5 text-sm font-extrabold text-[#7d4e16] flex items-center gap-2">
+              <span>🎯</span>
+              <span>أجب عن السؤالين التاليين بوضع دائرة حول الإجابة الصحيحة من النص:</span>
+            </div>
+
+            <div id="questions-page-2" class="space-y-3.5"></div>
+
+            <!-- Encouragement Card -->
+            <div class="mt-4 bg-gradient-to-l from-[#fff7dc] via-[#fffdf6] to-[#eef7e6] border-2 border-[#e3d4aa] rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-center gap-4 text-center sm:text-right">
+              <div class="animate-float">
+                <svg class="w-16 h-16" viewBox="0 0 80 80">
+                  <circle cx="40" cy="42" r="22" fill="#fde0b6" stroke="#d49b6a" stroke-width="2"/>
+                  <polygon points="40,10 68,22 40,32 12,22" fill="#334155"/>
+                  <rect x="26" y="24" width="28" height="8" rx="3" fill="#1e293b"/>
+                  <line x1="62" y1="24" x2="62" y2="38" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+                  <circle cx="62" cy="40" r="3" fill="#f59e0b"/>
+                  <circle cx="33" cy="41" r="2.5" fill="#1e293b"/>
+                  <circle cx="47" cy="41" r="2.5" fill="#1e293b"/>
+                  <path d="M33,50 Q40,56 47,50" stroke="#b45309" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                  <circle cx="27" cy="47" r="3" fill="#fda4af" opacity="0.7"/>
+                  <circle cx="53" cy="47" r="3" fill="#fda4af" opacity="0.7"/>
+                </svg>
+              </div>
+              <div>
+                <div class="font-display-en text-xl font-bold text-[#3f6a2e]">Believe in Yourself! Good Luck! ✨</div>
+                <div class="text-base font-black text-[#c76428]">ثق بنفسك! بالتوفيق والنجاح • أنت رائع!</div>
+              </div>
+            </div>
+          </div>
+          <div class="corner-flip-hint" onclick="nextPage()" title="اقلب الصفحة"></div>
+        </div>
+        <div class="page-face page-back"></div>
+      </section>
+
+      <!-- ===================================================================
+           PAGE 2: SECTION B - GRAMMAR (5 Marks)
+           =================================================================== -->
+      <section class="book-leaf" data-page="2" id="leaf-2">
+        <div class="page-face page-front">
+          <div class="page-scroll space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#4a8599] text-white px-4 py-2 rounded-2xl shadow-sm">
+              <div class="flex items-center gap-2 font-display-en">
+                <span class="bg-white text-[#356c7e] w-7 h-7 rounded-lg flex items-center justify-center font-black">B</span>
+                <span class="font-bold text-base sm:text-lg">Grammar & Practice</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="bg-[#fff7dc] text-[#356c7e] text-xs font-black px-2.5 py-1 rounded-full font-en">5 Marks</span>
+                <span class="text-xs font-extrabold opacity-90">صفحة 3</span>
+              </div>
+            </div>
+
+            <!-- Mini Grammar Cheat-Sheet Banner -->
+            <div class="bg-[#edf7fa] border border-[#c0dfe9] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#245363] space-y-1">
+              <div class="font-black text-sm">🧩 تذكير سريع بالقواعد قبل الحل:</div>
+              <div>• <strong>المبني للمجهول (Passive):</strong> للمفرد نستخدم <span class="font-en font-black bg-white px-1.5 rounded">is + V3</span>، وللجمع نستخدم <span class="font-en font-black bg-white px-1.5 rounded">are + V3</span>.</div>
+              <div>• <strong>ضمير الوصل للمكان:</strong> نستخدم <span class="font-en font-black bg-white px-1.5 rounded">where</span> (حيث) عندما نشير إلى <strong>مكان</strong>.</div>
+            </div>
+
+            <div id="questions-page-3" class="space-y-3"></div>
+          </div>
+          <div class="corner-flip-hint" onclick="nextPage()" title="اقلب الصفحة"></div>
+        </div>
+        <div class="page-face page-back"></div>
+      </section>
+
+      <!-- ===================================================================
+           PAGE 3: SECTION C - VOCABULARY (5 Marks)
+           =================================================================== -->
+      <section class="book-leaf" data-page="3" id="leaf-3">
+        <div class="page-face page-front">
+          <div class="page-scroll space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#6d9244] text-white px-4 py-2 rounded-2xl shadow-sm">
+              <div class="flex items-center gap-2 font-display-en">
+                <span class="bg-white text-[#52742d] w-7 h-7 rounded-lg flex items-center justify-center font-black">C</span>
+                <span class="font-bold text-base sm:text-lg">Vocabulary</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="bg-[#fff7dc] text-[#4c6c2d] text-xs font-black px-2.5 py-1 rounded-full font-en">5 Marks</span>
+                <span class="text-xs font-extrabold opacity-90">صفحة 4</span>
+              </div>
+            </div>
+
+            <div class="bg-[#f3f9ec] border border-[#cde0b8] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#426624]">
+              🦋 ضع دائرة حول المفردة المناسبة لكل جملة (يمكنك الضغط على «💡 شرح الحل» لفهم المعاني):
+            </div>
+
+            <div id="questions-page-4" class="space-y-3"></div>
+          </div>
+          <div class="corner-flip-hint" onclick="nextPage()" title="اقلب الصفحة"></div>
+        </div>
+        <div class="page-face page-back"></div>
+      </section>
+
+      <!-- ===================================================================
+           PAGE 4: SECTION D - SPELLING (2 Marks) + FINISH & SUBMIT
+           =================================================================== -->
+      <section class="book-leaf" data-page="4" id="leaf-4">
+        <div class="page-face page-front">
+          <div class="page-scroll space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#d66a3c] text-white px-4 py-2 rounded-2xl shadow-sm">
+              <div class="flex items-center gap-2 font-display-en">
+                <span class="bg-white text-[#b85227] w-7 h-7 rounded-lg flex items-center justify-center font-black">D</span>
+                <span class="font-bold text-base sm:text-lg">Spelling</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="bg-[#fff7dc] text-[#a34620] text-xs font-black px-2.5 py-1 rounded-full font-en">2 Marks</span>
+                <span class="text-xs font-extrabold opacity-90">صفحة 5</span>
+              </div>
+            </div>
+
+            <div class="bg-[#fff5ee] border border-[#f2ccb8] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#9e431e]">
+              ✏️ ضع دائرة حول الحروف الناقصة لإكمال الكلمات الإنجليزية بشكل صحيح:
+            </div>
+
+            <div id="questions-page-5" class="space-y-4"></div>
+
+            <!-- Submit CTA -->
+            <div class="bg-gradient-to-br from-[#fef9e7] to-[#eef7e4] border-2 border-[#dfd3ae] rounded-2xl p-4 text-center space-y-3">
+              <div class="flex items-center justify-center gap-3 text-2xl sm:text-3xl">
+                <span class="animate-float">🦋</span>
+                <span class="animate-float" style="animation-delay:0.3s">🐪</span>
+                <span class="animate-float" style="animation-delay:0.6s">🪺</span>
+                <span class="animate-float" style="animation-delay:0.9s">🦖</span>
+              </div>
+              <div>
+                <div class="font-display-en text-lg font-bold text-[#3f6a2e]">Keep It Up! You Can Do It! 🌟</div>
+                <div class="text-sm font-extrabold text-[#b45309]">واصل التميز! أنهيت جميع الصفحات؟ اضغط الزر لعرض نتيجتك وشهادتك!</div>
+              </div>
+              <button type="button" onclick="attemptFinishTest()" class="btn-3d btn-green text-base sm:text-lg px-7 py-3">
+                <span>🏆 تسليم الاختبار وإظهار الشهادة</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="page-face page-back"></div>
+      </section>
+
+      <!-- ===================================================================
+           PAGE 5: FINAL CERTIFICATE & SCORE REPORT
+           =================================================================== -->
+      <section class="book-leaf" data-page="5" id="leaf-5">
+        <div class="page-face page-front" style="background: linear-gradient(155deg, #fffdf4 0%, #f4fae9 55%, #fff6dd 100%);">
+          <div class="page-scroll flex flex-col items-center justify-between text-center space-y-3">
+            <div class="w-full bg-gradient-to-r from-[#4b7a35] via-[#659947] to-[#4b7a35] text-white rounded-2xl p-3 shadow-md border-2 border-[#3c6628]">
+              <div class="text-xs font-extrabold text-amber-200 tracking-wide">شهادة إنجاز • Top Goal 3 (Unit 2)</div>
+              <h2 id="cert-headline" class="text-2xl sm:text-3xl font-black mt-0.5">ما شاء الله! بطل الـ FULL MARK 🏆</h2>
+            </div>
+
+            <div class="w-full max-w-md bg-white border-2 border-amber-300 rounded-2xl p-4 shadow-sm space-y-2 relative overflow-hidden">
+              <div class="text-xs font-extrabold text-slate-500">تُمنح هذه الشهادة للطالب / الطالبة المبدعـ/ـة:</div>
+              <div id="cert-student-name" class="text-xl sm:text-2xl font-black text-[#3a6328]">بطل اللغة الإنجليزية</div>
+              <div id="cert-student-class" class="text-xs font-bold text-slate-500"></div>
+
+              <div class="flex items-center justify-center gap-5 pt-2">
+                <div class="w-24 h-24 rounded-full bg-gradient-to-br from-amber-100 to-amber-200 border-4 border-amber-400 flex flex-col items-center justify-center shadow-inner">
+                  <div id="cert-score" class="font-display-en text-3xl font-black text-[#9a4d09]">17/17</div>
+                  <div id="cert-percent" class="text-xs font-black text-amber-800">100%</div>
+                </div>
+                <div class="text-right space-y-1">
+                  <div id="cert-stars" class="text-2xl tracking-widest">⭐⭐⭐⭐⭐</div>
+                  <div id="cert-feedback" class="text-sm font-extrabold text-[#3f6a2e] max-w-[200px]">
+                    أداء مذهل ومتقن في جميع المهارات!
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="w-full max-w-lg grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="bg-white border-2 border-[#cde0b8] rounded-xl p-2">
+                <div class="text-[11px] font-extrabold text-[#4d7533]">القراءة Reading</div>
+                <div id="breakdown-reading" class="font-display-en text-lg font-black text-[#2e4d1d]">0 / 5</div>
+              </div>
+              <div class="bg-white border-2 border-[#bce0ec] rounded-xl p-2">
+                <div class="text-[11px] font-extrabold text-[#306d82]">القواعد Grammar</div>
+                <div id="breakdown-grammar" class="font-display-en text-lg font-black text-[#204c5c]">0 / 5</div>
+              </div>
+              <div class="bg-white border-2 border-[#d4e3bd] rounded-xl p-2">
+                <div class="text-[11px] font-extrabold text-[#577930]">المفردات Vocab</div>
+                <div id="breakdown-vocab" class="font-display-en text-lg font-black text-[#3a541d]">0 / 5</div>
+              </div>
+              <div class="bg-white border-2 border-[#f2ccb8] rounded-xl p-2">
+                <div class="text-[11px] font-extrabold text-[#b45028]">الإملاء Spelling</div>
+                <div id="breakdown-spelling" class="font-display-en text-lg font-black text-[#853617]">0 / 2</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button type="button" onclick="reviewAnswers()" class="btn-3d btn-cream text-sm px-5 py-2.5">
+                <span>🔍 مراجعة الإجابات والشرح</span>
+              </button>
+              <button type="button" onclick="resetTest()" class="btn-3d btn-orange text-sm px-5 py-2.5">
+                <span>🔄 إعادة الاختبار من جديد</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="page-face page-back"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       BOTTOM NAVIGATION BAR (Page Flip Controls & LTR Dots)
+       ========================================================================= -->
+  <footer class="w-full max-w-[880px] px-3 pb-3 pt-1 z-40">
+    <div class="bg-white/90 backdrop-blur-md border-2 border-[#d5dec7] rounded-2xl px-3 py-2 shadow-sm flex items-center justify-between gap-2">
+      <button type="button" id="btn-prev" onclick="prevPage()" class="btn-3d btn-cream text-xs sm:text-sm py-2 px-3 sm:px-4">
+        <span>➡️</span>
+        <span>الصفحة السابقة</span>
+      </button>
+
+      <div id="page-dots" dir="ltr" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto px-1"></div>
+
+      <button type="button" id="btn-next" onclick="nextPage()" class="btn-3d btn-green text-xs sm:text-sm py-2 px-3 sm:px-4">
+        <span>الصفحة التالية</span>
+        <span>⬅️</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       MODALS
+       ========================================================================= -->
+  <!-- Reference Reading Passage Modal (with Arabic Translation) -->
+  <div id="passage-modal" class="fixed inset-0 bg-black/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-[#fffdf6] border-4 border-[#5d8c42] rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-[#3f6a2e]">📖 قطعة القراءة والترجمة</h3>
+        <button type="button" onclick="togglePassageModal(false)"
+          class="w-8 h-8 rounded-full bg-rose-100 text-rose-700 font-black hover:bg-rose-200 cursor-pointer">✕</button>
+      </div>
+      <p class="font-en text-sm sm:text-base leading-relaxed font-bold text-[#2f3b30] bg-[#f6faef] p-3.5 rounded-2xl border border-[#d6e5c3]">
+        The forest is a wonderful place where many wild animals live. It is usually cool and rainy. Eagles build their nests in tall trees, and butterflies fly from flower to flower. Many insects and animals find food and shelter in the forest. People should look after forests because they are important homes for many living creatures.
+      </p>
+      <p class="trans-el text-xs sm:text-sm leading-relaxed font-bold text-[#5c4218] bg-[#fef9eb] p-3.5 rounded-2xl border border-[#ebd7a7]">
+        <strong class="text-amber-900">🌐 الترجمة:</strong> الغابة مكان رائع يعيش فيه العديد من الحيوانات البرية. عادةً ما يكون الجو فيها بارداً وممطراً. تبني النسور أعشاشها في الأشجار العالية، وتطير الفراشات من زهرة إلى أخرى. تجد العديد من الحشرات والحيوانات الطعام والمأوى في الغابة. يجب على الناس الاعتناء بالغابات لأنها مواطن مهمة للعديد من الكائنات الحية.
+      </p>
+      <div class="text-center">
+        <button type="button" onclick="togglePassageModal(false)" class="btn-3d btn-green text-sm py-2 px-6">
+          فهمت، العودة للأسئلة 👍
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unanswered Questions Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border-4 border-amber-400 rounded-3xl max-w-md w-full p-5 shadow-2xl text-center space-y-3">
+      <div class="text-4xl">🤔</div>
+      <h3 class="text-lg font-black text-slate-800">هل أنت متأكد من التسليم؟</h3>
+      <p id="confirm-modal-text" class="text-sm font-bold text-slate-600"></p>
+      <div class="flex items-center justify-center gap-3 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="btn-3d btn-cream text-sm py-2 px-4">
+          العودة للمراجعة
+        </button>
+        <button type="button" onclick="finalizeAndShowResults()" class="btn-3d btn-orange text-sm py-2 px-4">
+          تسليم وإظهار النتيجة 🏆
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       APPLICATION LOGIC & DATA (WITH FULL ARABIC TRANSLATION & EXPLANATIONS)
+       ========================================================================= -->
+  <script>
+    const PAGE_TITLES = [
+      'القراءة (Reading 1)',
+      'القراءة (Reading 2)',
+      'القواعد (Grammar)',
+      'المفردات (Vocabulary)',
+      'الإملاء (Spelling)',
+      'الشهادة والنتيجة 🏆'
+    ];
+
+    const READING_PASSAGE_TEXT =
+      'The forest is a wonderful place where many wild animals live. It is usually cool and rainy. Eagles build their nests in tall trees, and butterflies fly from flower to flower. Many insects and animals find food and shelter in the forest. People should look after forests because they are important homes for many living creatures.';
+
+    const QUESTIONS = [
+      // Page 1: Reading Comprehension (Part 1)
+      {
+        id: 'r1',
+        page: 1,
+        section: 'reading',
+        num: 1,
+        type: 'blank',
+        icon: '🌧️',
+        prompt: 'The forest is usually ______.',
+        promptAr: 'عادةً ما تكون الغابة ______.',
+        options: [
+          { key: 'a', text: 'hot and dry', ar: 'حارة وجافة' },
+          { key: 'b', text: 'snowy', ar: 'مثلجة' },
+          { key: 'c', text: 'cool and rainy', ar: 'باردة وممطرة' },
+          { key: 'd', text: 'windy', ar: 'عاصفة' }
+        ],
+        answer: 'c',
+        explanationAr: 'ورد في السطر الثاني من القطعة نصاً: "It is usually cool and rainy" أي أن الغابة عادةً ما تكون باردة وممطرة.'
+      },
+      {
+        id: 'r2',
+        page: 1,
+        section: 'reading',
+        num: 2,
+        type: 'blank',
+        icon: '🦅',
+        prompt: 'Eagles build their nests in ______.',
+        promptAr: 'تبني النسور أعشاشها في ______.',
+        options: [
+          { key: 'a', text: 'caves', ar: 'الكهوف' },
+          { key: 'b', text: 'ponds', ar: 'البرك' },
+          { key: 'c', text: 'tall trees', ar: 'الأشجار العالية' },
+          { key: 'd', text: 'rivers', ar: 'الأنهار' }
+        ],
+        answer: 'c',
+        explanationAr: 'ذكرت القطعة نصاً: "Eagles build their nests in tall trees" أي أن النسور تبني أعشاشها في الأشجار العالية.'
+      },
+      {
+        id: 'r3',
+        page: 1,
+        section: 'reading',
+        num: 3,
+        type: 'blank',
+        icon: '🦌',
+        prompt: 'Forests are important because ______.',
+        promptAr: 'الغابات مهمة لأن ______.',
+        options: [
+          { key: 'a', text: 'people play there', ar: 'الناس يلعبون هناك' },
+          { key: 'b', text: 'they are deserts', ar: 'إنها صحاري' },
+          { key: 'c', text: 'many animals live there', ar: 'كثيراً من الحيوانات تعيش هناك' },
+          { key: 'd', text: 'they are cities', ar: 'إنها مدن' }
+        ],
+        answer: 'c',
+        explanationAr: 'القطعة أوضحت في أولها وآخرها أن الغابات مواطن مهمة تعيش فيها الكثير من الحيوانات والكائنات الحية (many wild animals live / important homes).'
+      },
+
+      // Page 2: Reading Comprehension (Part 2)
+      {
+        id: 'r4',
+        page: 2,
+        section: 'reading',
+        num: 4,
+        type: 'question',
+        icon: '🦋',
+        prompt: 'What do butterflies do?',
+        promptAr: 'ماذا تفعل الفراشات؟',
+        options: [
+          { key: 'a', text: 'They build nests in tall trees', ar: 'تبني أعشاشاً في الأشجار العالية' },
+          { key: 'b', text: 'They fly from flower to flower', ar: 'تطير من زهرة إلى أخرى' },
+          { key: 'c', text: 'They swim in rivers', ar: 'تسبح في الأنهار' },
+          { key: 'd', text: 'They live in caves', ar: 'تعيش في الكهوف' }
+        ],
+        answer: 'b',
+        explanationAr: 'ورد في القطعة نصاً: "and butterflies fly from flower to flower" أي أن الفراشات تطير من زهرة إلى أخرى.'
+      },
+      {
+        id: 'r5',
+        page: 2,
+        section: 'reading',
+        num: 5,
+        type: 'question',
+        icon: '🌲',
+        prompt: 'Why should people look after forests?',
+        promptAr: 'لماذا يجب على الناس الاعتناء بالغابات؟',
+        options: [
+          { key: 'a', text: 'Because they are hot and dry', ar: 'لأنها حارة وجافة' },
+          { key: 'b', text: 'Because they are big cities', ar: 'لأنها مدن كبيرة' },
+          { key: 'c', text: 'Because they are important homes for many living creatures', ar: 'لأنها مواطن مهمة لكثير من الكائنات الحية' },
+          { key: 'd', text: 'Because they are snowy deserts', ar: 'لأنها صحاري مثلجة' }
+        ],
+        answer: 'c',
+        explanationAr: 'ورد في الجملة الأخيرة من القطعة: "People should look after forests because they are important homes for many living creatures".'
+      },
+
+      // Page 3: Grammar & Practice
+      {
+        id: 'g1',
+        page: 3,
+        section: 'grammar',
+        num: 1,
+        type: 'blank',
+        icon: '🌍',
+        prompt: 'English ______ in many countries.',
+        promptAr: 'اللغة الإنجليزية ______ (يُتحدث بها) في العديد من الدول.',
+        options: [
+          { key: 'a', text: 'speaks', ar: 'يتحدث' },
+          { key: 'b', text: 'is spoken', ar: 'يُتحدث بها' },
+          { key: 'c', text: 'speaking', ar: 'متحدثاً' },
+          { key: 'd', text: 'spoke', ar: 'تحدثَ' }
+        ],
+        answer: 'b',
+        explanationAr: 'قاعدة المبني للمجهول (Passive Voice): «اللغة الإنجليزية» مفرد ولا تتحدث بنفسها بل «يُتحدث بها»، لذلك نستخدم (is + التصريف الثالث spoken).'
+      },
+      {
+        id: 'g2',
+        page: 3,
+        section: 'grammar',
+        num: 2,
+        type: 'blank',
+        icon: '📓',
+        prompt: 'The homework ______ every day.',
+        promptAr: 'الواجب المنزلي ______ (يُصحَّح) كل يوم.',
+        options: [
+          { key: 'a', text: 'is checked', ar: 'يُصحَّح / يُفحص' },
+          { key: 'b', text: 'checking', ar: 'يفحص' },
+          { key: 'c', text: 'check', ar: 'افحص' },
+          { key: 'd', text: 'checks', ar: 'يفحص' }
+        ],
+        answer: 'a',
+        explanationAr: 'قاعدة المبني للمجهول: الواجب المنزلي (The homework) مفرد غير معدود و«يُصحَّح» بواسطة المعلم، فنختار (is + التصريف الثالث checked).'
+      },
+      {
+        id: 'g3',
+        page: 3,
+        section: 'grammar',
+        num: 3,
+        type: 'blank',
+        icon: '🦁',
+        prompt: 'This is the zoo ______ lions live.',
+        promptAr: 'هذه هي حديقة الحيوان ______ (حيث) تعيش الأسود.',
+        options: [
+          { key: 'a', text: 'who', ar: 'الذي (للعاقل)' },
+          { key: 'b', text: 'whose', ar: 'الذي له (للملكية)' },
+          { key: 'c', text: 'where', ar: 'حيث (للمكان)' },
+          { key: 'd', text: 'when', ar: 'عندما (للزمان)' }
+        ],
+        answer: 'c',
+        explanationAr: 'قاعدة ضمائر الوصل: كلمة (zoo = حديقة الحيوان) تدل على «مكان»، وضمير الوصل المناسب للمكان هو (where = حيث).'
+      },
+      {
+        id: 'g4',
+        page: 3,
+        section: 'grammar',
+        num: 4,
+        type: 'blank',
+        icon: '🐒',
+        prompt: 'Are those the trees ______ monkeys play?',
+        promptAr: 'هل تلك هي الأشجار ______ (حيث) تلعب القرود؟',
+        options: [
+          { key: 'a', text: 'what', ar: 'ماذا' },
+          { key: 'b', text: 'where', ar: 'حيث (للمكان)' },
+          { key: 'c', text: 'who', ar: 'من (للعاقل)' },
+          { key: 'd', text: 'which', ar: 'التي (للأشياء)' }
+        ],
+        answer: 'b',
+        explanationAr: 'قاعدة ضمائر الوصل: الأشجار هنا هي «المكان» الذي تلعب فيه القرود، ولذلك نستخدم ضمير الوصل الخاص بالمكان وهو (where).'
+      },
+      {
+        id: 'g5',
+        page: 3,
+        section: 'grammar',
+        num: 5,
+        type: 'blank',
+        icon: '🏫',
+        prompt: 'The classrooms ______ every morning.',
+        promptAr: 'الفصول الدراسية ______ (تُنظَّف) كل صباح.',
+        options: [
+          { key: 'a', text: 'cleans', ar: 'ينظف' },
+          { key: 'b', text: 'cleaning', ar: 'تنظيف' },
+          { key: 'c', text: 'clean', ar: 'نظف' },
+          { key: 'd', text: 'are cleaned', ar: 'تُنظَّف' }
+        ],
+        answer: 'd',
+        explanationAr: 'قاعدة المبني للمجهول للجمع: كلمة (The classrooms = الفصول) جمع و«تُنظَّف» كل صباح، لذا نستخدم (are + التصريف الثالث cleaned).'
+      },
+
+      // Page 4: Vocabulary
+      {
+        id: 'v1',
+        page: 4,
+        section: 'vocab',
+        num: 1,
+        type: 'blank',
+        icon: '🦋',
+        prompt: 'A butterfly is an ______.',
+        promptAr: 'الفراشة هي ______.',
+        options: [
+          { key: 'a', text: 'mammal', ar: 'ثديي' },
+          { key: 'b', text: 'reptile', ar: 'زاحف' },
+          { key: 'c', text: 'insect', ar: 'حشرة' },
+          { key: 'd', text: 'bird', ar: 'طائر' }
+        ],
+        answer: 'c',
+        explanationAr: 'الفراشة (butterfly) تُصنّف علمياً ضمن «الحشرات» (insect)؛ كما تلاحظ وجود أداة النكرة (an) قبل الفراغ وهي تسبق حرف العلة (i).'
+      },
+      {
+        id: 'v2',
+        page: 4,
+        section: 'vocab',
+        num: 2,
+        type: 'blank',
+        icon: '🦖',
+        prompt: 'Dinosaurs are ______.',
+        promptAr: 'الديناصورات ______.',
+        options: [
+          { key: 'a', text: 'quiet', ar: 'هادئة' },
+          { key: 'b', text: 'extinct', ar: 'منقرضة' },
+          { key: 'c', text: 'furry', ar: 'ذات فرو' },
+          { key: 'd', text: 'wild', ar: 'برية' }
+        ],
+        answer: 'b',
+        explanationAr: 'الديناصورات (Dinosaurs) اختفت منذ ملايين السنين ولم تعد موجودة، أي أنها «منقرضة» (extinct).'
+      },
+      {
+        id: 'v3',
+        page: 4,
+        section: 'vocab',
+        num: 3,
+        type: 'blank',
+        icon: '🪺',
+        prompt: 'A bird builds a ______.',
+        promptAr: 'يبني الطائر ______.',
+        options: [
+          { key: 'a', text: 'cave', ar: 'كهفاً' },
+          { key: 'b', text: 'river', ar: 'نهراً' },
+          { key: 'c', text: 'desert', ar: 'صحراء' },
+          { key: 'd', text: 'nest', ar: 'عُشّاً' }
+        ],
+        answer: 'd',
+        explanationAr: 'الطائر (bird) يبني «عُشّاً» (nest) ليضع فيه بيضه ويعيش فيه على الأشجار.'
+      },
+      {
+        id: 'v4',
+        page: 4,
+        section: 'vocab',
+        num: 4,
+        type: 'blank',
+        icon: '🐶',
+        prompt: 'We should ______ our pets.',
+        promptAr: 'يجب علينا أن ______ بحيواناتنا الأليفة.',
+        options: [
+          { key: 'a', text: 'throw away', ar: 'نرمي' },
+          { key: 'b', text: 'look after', ar: 'نعتني بـ' },
+          { key: 'c', text: 'turn off', ar: 'نطفئ' },
+          { key: 'd', text: 'wake up', ar: 'نستيقظ' }
+        ],
+        answer: 'b',
+        explanationAr: 'الفعل المركب (look after) يعني «يعتني بـ»، وهو المعنى الصحيح تجاه الحيوانات الأليفة (pets).'
+      },
+      {
+        id: 'v5',
+        page: 4,
+        section: 'vocab',
+        num: 5,
+        type: 'blank',
+        icon: '🐪',
+        prompt: 'Camels usually live in the ______.',
+        promptAr: 'عادةً ما تعيش الجمال في ______.',
+        options: [
+          { key: 'a', text: 'forest', ar: 'الغابة' },
+          { key: 'b', text: 'mountain', ar: 'الجبل' },
+          { key: 'c', text: 'pond', ar: 'البركة' },
+          { key: 'd', text: 'desert', ar: 'الصحراء' }
+        ],
+        answer: 'd',
+        explanationAr: 'الجمال (Camels) تُلقّب بسفينة الصحراء لأنها تعيش عادةً في «الصحراء» (desert).'
+      },
+
+      // Page 5: Spelling
+      {
+        id: 's1',
+        page: 5,
+        section: 'spelling',
+        num: 1,
+        type: 'spelling',
+        icon: '🦋',
+        hintAr: 'فراشة (Butterfly)',
+        letters: ['b', 'u', 't', 't', 'e', 'r', 'f', null, null],
+        missingIndices: [7, 8],
+        options: [
+          { key: 'a', text: 'ly' },
+          { key: 'b', text: 'le' },
+          { key: 'c', text: 'il' },
+          { key: 'd', text: 'ie' }
+        ],
+        answer: 'a',
+        explanationAr: 'كلمة «فراشة» هي (butterfly)، وتتكون من مقطعين سهلين للحفظ: (butter) + (fly)، لذا فالحرفان الناقصان هما (ly).'
+      },
+      {
+        id: 's2',
+        page: 5,
+        section: 'spelling',
+        num: 2,
+        type: 'spelling',
+        icon: '🏜️',
+        hintAr: 'صحراء (Desert)',
+        letters: ['d', 'e', 's', null, 'r', 't'],
+        missingIndices: [3],
+        options: [
+          { key: 'a', text: 'a' },
+          { key: 'b', text: 'e' },
+          { key: 'c', text: 'o' },
+          { key: 'd', text: 'u' }
+        ],
+        answer: 'b',
+        explanationAr: 'كلمة «صحراء» تُكتب (desert) بحرف (e) بعد حرف (s)؛ وانتبه للفرق بينها وبين (dessert) التي تعني «حلوى» وتُكتب بحرفي (ss).'
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * APPLICATION STATE
+     * =========================================================================
+     */
+    const state = {
+      currentPage: 0,
+      totalPages: 6,
+      mode: 'instant',
+      submitted: false,
+      soundEnabled: true,
+      showTranslations: true,
+      showAllExplanations: false,
+      openExplanations: {}, // { [questionId]: boolean }
+      answers: {},
+      audioReady: false,
+      synth: null,
+      noiseSynth: null
+    };
+
+    /**
+     * =========================================================================
+     * SYNTHESIZED SOUND EFFECTS (TONE.JS)
+     * =========================================================================
+     */
+    async function initAudio() {
+      if (!state.soundEnabled || state.audioReady) return;
+      try {
+        if (typeof Tone === 'undefined') return;
+        await Tone.start();
+        state.synth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.015, decay: 0.16, sustain: 0.08, release: 0.25 }
+        }).toDestination();
+        state.synth.volume.value = -8;
+
+        state.noiseSynth = new Tone.NoiseSynth({
+          noise: { type: 'pink' },
+          envelope: { attack: 0.01, decay: 0.12, sustain: 0 }
+        }).toDestination();
+        state.noiseSynth.volume.value = -18;
+
+        state.audioReady = true;
+      } catch (err) {
+        console.warn('Audio init skipped:', err);
+      }
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!state.audioReady) {
+          initAudio();
+          return;
+        }
+        const now = Tone.now();
+        if (type === 'flip' && state.noiseSynth) {
+          state.noiseSynth.triggerAttackRelease('16n', now);
+        } else if (type === 'circle' && state.synth) {
+          state.synth.triggerAttackRelease('G4', '16n', now);
+        } else if (type === 'correct' && state.synth) {
+          state.synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+          state.synth.triggerAttackRelease('C6', '8n', now + 0.1);
+        } else if (type === 'wrong' && state.synth) {
+          state.synth.triggerAttackRelease('Eb3', '8n', now);
+          state.synth.triggerAttackRelease('C3', '8n', now + 0.12);
+        } else if (type === 'fanfare' && state.synth) {
+          const notes = ['C5', 'E5', 'G5', 'C6'];
+          notes.forEach((n, idx) => {
+            state.synth.triggerAttackRelease(n, '8n', now + idx * 0.11);
+          });
+        }
+      } catch (err) {
+        // Ignore audio scheduling errors gracefully
+      }
+    }
+
+    /**
+     * =========================================================================
+     * HAND-DRAWN CIRCLE SVG GENERATOR
+     * =========================================================================
+     */
+    function getCircleSvgMarkup() {
+      return `
+        <svg class="circle-svg" viewBox="0 0 180 64" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            class="circle-path"
+            d="M 22,12 C 62,2 146,2 168,18 C 182,30 174,52 144,58 C 102,65 32,62 12,48 C -2,36 4,16 32,9 C 56,4 94,5 124,7"
+          />
+        </svg>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * TRANSLATION & EXPLANATION TOGGLES
+     * =========================================================================
+     */
+    function toggleTranslations() {
+      state.showTranslations = !state.showTranslations;
+      document.body.classList.toggle('hide-translations', !state.showTranslations);
+      const btn = document.getElementById('trans-toggle');
+      if (btn) {
+        if (state.showTranslations) {
+          btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-[11px] font-black transition cursor-pointer';
+        } else {
+          btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#f3f7ed] hover:bg-[#e5efd8] text-slate-600 border border-[#cfdcbd] text-[11px] font-black transition cursor-pointer';
+        }
+      }
+    }
+
+    function toggleAllExplanations() {
+      state.showAllExplanations = !state.showAllExplanations;
+      const btn = document.getElementById('explain-all-toggle');
+      if (btn) {
+        if (state.showAllExplanations) {
+          btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500 text-white border border-amber-600 text-[11px] font-black transition cursor-pointer';
+        } else {
+          btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-black transition cursor-pointer';
+        }
+      }
+      QUESTIONS.forEach(q => {
+        state.openExplanations[q.id] = state.showAllExplanations;
+        updateExplanationVisibility(q);
+      });
+    }
+
+    function toggleQuestionExplanation(questionId) {
+      state.openExplanations[questionId] = !state.openExplanations[questionId];
+      const q = QUESTIONS.find(item => item.id === questionId);
+      if (q) updateExplanationVisibility(q);
+    }
+
+    function updateExplanationVisibility(q) {
+      const box = document.getElementById(`exp-${q.id}`);
+      const btn = document.getElementById(`exp-btn-${q.id}`);
+      if (!box) return;
+      const isOpen = !!state.openExplanations[q.id];
+      if (isOpen) {
+        box.classList.remove('hidden');
+        if (btn) btn.textContent = '🔼 إخفاء الشرح';
+      } else {
+        box.classList.add('hidden');
+        if (btn) btn.textContent = '💡 شرح الحل';
+      }
+    }
+
+    /**
+     * =========================================================================
+     * RENDERING QUESTIONS (CENTERED CARDS + ARABIC TRANSLATION + EXPLANATION)
+     * =========================================================================
+     */
+    function renderAllQuestions() {
+      for (let p = 1; p <= 5; p++) {
+        const container = document.getElementById(`questions-page-${p}`);
+        if (container) container.innerHTML = '';
+      }
+
+      QUESTIONS.forEach(q => {
+        const container = document.getElementById(`questions-page-${q.page}`);
+        if (!container) return;
+
+        if (q.type === 'spelling') {
+          container.appendChild(createSpellingCard(q));
+        } else {
+          container.appendChild(createStandardQuestionCard(q));
+        }
+      });
+
+      refreshAllQuestionStates();
+      updateHud();
+    }
+
+    function createStandardQuestionCard(q) {
+      const card = document.createElement('div');
+      card.id = `card-${q.id}`;
+      card.className =
+        'relative bg-white/95 border-2 border-[#dde5d2] rounded-2xl px-4 py-3.5 shadow-xs transition-colors';
+
+      let promptHtml = q.prompt;
+      if (q.type === 'blank') {
+        promptHtml = q.prompt.replace(
+          '______',
+          `<span id="blank-${q.id}" class="blank-slot">______</span>`
+        );
+      }
+
+      const numBadgeColor =
+        q.section === 'grammar'
+          ? 'bg-[#4a8599]'
+          : q.section === 'vocab'
+          ? 'bg-[#6d9244]'
+          : 'bg-[#d9912b]';
+
+      const correctOpt = q.options.find(o => o.key === q.answer);
+
+      const optionsHtml = q.options
+        .map(
+          opt => `
+          <button
+            type="button"
+            id="opt-${q.id}-${opt.key}"
+            onclick="selectChoice('${q.id}', '${opt.key}', event)"
+            class="choice-btn"
+          >
+            ${getCircleSvgMarkup()}
+            <span class="choice-letter">${opt.key}</span>
+            <span class="flex flex-col items-start leading-tight">
+              <span>${opt.text}</span>
+              ${opt.ar ? `<span class="trans-el choice-ar">${opt.ar}</span>` : ''}
+            </span>
+          </button>
+        `
+        )
+        .join('');
+
+      card.innerHTML = `
+        <div class="relative flex flex-col items-center text-center space-y-2.5" dir="ltr">
+          <span class="absolute top-0 left-0 inline-flex items-center justify-center w-7 h-7 rounded-full ${numBadgeColor} text-white font-display-en text-sm font-black shadow-xs">
+            ${q.num}
+          </span>
+          <span class="absolute top-0 right-0 text-xl select-none" aria-hidden="true">${q.icon || '✨'}</span>
+
+          <!-- Centered English Prompt -->
+          <div class="font-en font-extrabold text-[15px] sm:text-base text-[#2b382d] px-9 leading-relaxed">
+            ${promptHtml}
+          </div>
+
+          <!-- Centered Arabic Translation -->
+          <div class="trans-el text-xs sm:text-[13px] font-bold text-[#526d42] bg-[#f5faef] border border-[#dce8cd] px-3 py-1 rounded-xl" dir="rtl">
+            ${q.promptAr}
+          </div>
+
+          <!-- Centered Options Row -->
+          <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 w-full pt-0.5">
+            ${optionsHtml}
+          </div>
+
+          <!-- Feedback Badge + Explain Toggle Button -->
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5" dir="rtl">
+            <div id="fb-${q.id}" class="hidden text-xs font-black px-3 py-1 rounded-full"></div>
+            <button
+              type="button"
+              id="exp-btn-${q.id}"
+              onclick="toggleQuestionExplanation('${q.id}')"
+              class="text-[11px] font-black text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full transition cursor-pointer"
+            >
+              💡 شرح الحل
+            </button>
+          </div>
+
+          <!-- Collapsible Solution Explanation Box -->
+          <div id="exp-${q.id}" class="hidden w-full bg-[#fffbeb] border border-amber-300 rounded-xl px-3.5 py-2.5 text-right text-xs sm:text-[13px] leading-relaxed text-[#5c3d0c]" dir="rtl">
+            <div class="font-black text-emerald-800 mb-0.5">
+              ✅ الإجابة الصحيحة: <span class="font-en" dir="ltr">(${correctOpt.key}) ${correctOpt.text}</span>
+              ${correctOpt.ar ? `— (${correctOpt.ar})` : ''}
+            </div>
+            <div class="font-bold">💡 <strong>الشرح:</strong> ${q.explanationAr}</div>
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+
+    function createSpellingCard(q) {
+      const card = document.createElement('div');
+      card.id = `card-${q.id}`;
+      card.className =
+        'relative bg-white/95 border-2 border-[#f0d9cb] rounded-2xl px-4 py-4 shadow-xs transition-colors';
+
+      const correctOpt = q.options.find(o => o.key === q.answer);
+
+      const tilesHtml = q.letters
+        .map((ch, idx) => {
+          if (ch === null) {
+            return `<span id="tile-${q.id}-${idx}" class="letter-tile missing">_</span>`;
+          }
+          return `<span class="letter-tile">${ch}</span>`;
+        })
+        .join('');
+
+      const optionsHtml = q.options
+        .map(
+          opt => `
+          <button
+            type="button"
+            id="opt-${q.id}-${opt.key}"
+            onclick="selectChoice('${q.id}', '${opt.key}', event)"
+            class="choice-btn"
+          >
+            ${getCircleSvgMarkup()}
+            <span class="choice-letter">${opt.key}</span>
+            <span>${opt.text}</span>
+          </button>
+        `
+        )
+        .join('');
+
+      card.innerHTML = `
+        <div class="relative flex flex-col items-center text-center space-y-3">
+          <span class="absolute top-0 right-0 inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#d66a3c] text-white font-display-en text-sm font-black shadow-xs">
+            ${q.num}
+          </span>
+
+          <!-- Centered Arabic Hint + Emoji -->
+          <div class="inline-flex items-center gap-2 bg-[#fff6ee] border border-[#f2d0bc] px-4 py-1.5 rounded-2xl">
+            <span class="text-2xl">${q.icon}</span>
+            <span class="text-sm font-black text-[#9e431e]">${q.hintAr}</span>
+          </div>
+
+          <!-- Centered Letter Tiles -->
+          <div class="flex flex-wrap items-center justify-center gap-1.5" dir="ltr">
+            ${tilesHtml}
+          </div>
+
+          <!-- Centered Choices -->
+          <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 w-full" dir="ltr">
+            ${optionsHtml}
+          </div>
+
+          <!-- Feedback Badge + Explain Button -->
+          <div class="flex flex-wrap items-center justify-center gap-2" dir="rtl">
+            <div id="fb-${q.id}" class="hidden text-xs font-black px-3 py-1 rounded-full"></div>
+            <button
+              type="button"
+              id="exp-btn-${q.id}"
+              onclick="toggleQuestionExplanation('${q.id}')"
+              class="text-[11px] font-black text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full transition cursor-pointer"
+            >
+              💡 شرح الحل
+            </button>
+          </div>
+
+          <!-- Collapsible Solution Explanation Box -->
+          <div id="exp-${q.id}" class="hidden w-full bg-[#fffbeb] border border-amber-300 rounded-xl px-3.5 py-2.5 text-right text-xs sm:text-[13px] leading-relaxed text-[#5c3d0c]" dir="rtl">
+            <div class="font-black text-emerald-800 mb-0.5">
+              ✅ الإجابة الصحيحة: <span class="font-en" dir="ltr">(${correctOpt.key}) ${correctOpt.text}</span>
+            </div>
+            <div class="font-bold">💡 <strong>الشرح:</strong> ${q.explanationAr}</div>
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+
+    /**
+     * =========================================================================
+     * ANSWERING & DRAWING THE INTERACTIVE CIRCLE
+     * =========================================================================
+     */
+    function selectChoice(questionId, optionKey, evt) {
+      initAudio();
+      const q = QUESTIONS.find(item => item.id === questionId);
+      if (!q) return;
+
+      if (state.submitted) return;
+      if (state.mode === 'instant' && state.answers[questionId]) return;
+
+      state.answers[questionId] = optionKey;
+
+      // In instant mode, automatically reveal the explanation right after answering
+      if (state.mode === 'instant') {
+        state.openExplanations[questionId] = true;
+      }
+
+      updateSingleQuestionUI(q);
+      updateHud();
+
+      const isCorrect = optionKey === q.answer;
+      if (state.mode === 'instant') {
+        if (isCorrect) {
+          playSound('correct');
+          if (evt && evt.currentTarget) {
+            const rect = evt.currentTarget.getBoundingClientRect();
+            spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          }
+        } else {
+          playSound('wrong');
+        }
+      } else {
+        playSound('circle');
+      }
+    }
+
+    function refreshAllQuestionStates() {
+      QUESTIONS.forEach(q => updateSingleQuestionUI(q));
+    }
+
+    function updateSingleQuestionUI(q) {
+      const selectedKey = state.answers[q.id] || null;
+      const revealFeedback = state.submitted || (state.mode === 'instant' && selectedKey !== null);
+      const selectedOption = q.options.find(o => o.key === selectedKey);
+      const isCorrect = selectedKey === q.answer;
+
+      q.options.forEach(opt => {
+        const btn = document.getElementById(`opt-${q.id}-${opt.key}`);
+        if (!btn) return;
+
+        btn.classList.remove(
+          'circled-exam',
+          'circled-correct',
+          'circled-wrong',
+          'reveal-correct',
+          'locked'
+        );
+
+        if (state.submitted || (state.mode === 'instant' && selectedKey !== null)) {
+          btn.classList.add('locked');
+        }
+
+        if (selectedKey === opt.key) {
+          if (revealFeedback) {
+            btn.classList.add(isCorrect ? 'circled-correct' : 'circled-wrong');
+          } else {
+            btn.classList.add('circled-exam');
+          }
+        } else if (revealFeedback && opt.key === q.answer) {
+          btn.classList.add('reveal-correct');
+        }
+      });
+
+      if (q.type === 'blank') {
+        const blankEl = document.getElementById(`blank-${q.id}`);
+        if (blankEl) {
+          blankEl.classList.remove('filled-correct', 'filled-wrong');
+          if (selectedOption) {
+            blankEl.textContent = selectedOption.text;
+            if (revealFeedback) {
+              blankEl.classList.add(isCorrect ? 'filled-correct' : 'filled-wrong');
+            }
+          } else {
+            blankEl.textContent = '______';
+          }
+        }
+      }
+
+      if (q.type === 'spelling') {
+        const chars = selectedOption ? selectedOption.text.split('') : [];
+        q.missingIndices.forEach((tileIdx, i) => {
+          const tile = document.getElementById(`tile-${q.id}-${tileIdx}`);
+          if (!tile) return;
+          tile.classList.remove('missing', 'filled');
+          if (chars[i]) {
+            tile.textContent = chars[i];
+            tile.classList.add('filled');
+          } else {
+            tile.textContent = '_';
+            tile.classList.add('missing');
+          }
+        });
+      }
+
+      const fb = document.getElementById(`fb-${q.id}`);
+      if (fb) {
+        if (revealFeedback && selectedKey !== null) {
+          fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-rose-100', 'text-rose-800', 'bg-amber-100', 'text-amber-800');
+          if (isCorrect) {
+            fb.classList.add('bg-emerald-100', 'text-emerald-800');
+            fb.textContent = '🌟 أحسنت! إجابة صحيحة';
+          } else {
+            fb.classList.add('bg-rose-100', 'text-rose-800');
+            fb.textContent = '❌ إجابة غير صحيحة — راجع الشرح بالأسفل';
+          }
+        } else if (state.submitted && selectedKey === null) {
+          fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-rose-100', 'text-rose-800');
+          fb.classList.add('bg-amber-100', 'text-amber-800');
+          fb.textContent = '⚠️ لم تُجب على هذا السؤال';
+        } else {
+          fb.classList.add('hidden');
+        }
+      }
+
+      if (state.submitted) {
+        state.openExplanations[q.id] = true;
+      }
+      updateExplanationVisibility(q);
+    }
+
+    /**
+     * =========================================================================
+     * HUD, PROGRESS BAR & SCORE CALCULATION
+     * =========================================================================
+     */
+    function calculateScores() {
+      const totals = {
+        total: 0,
+        reading: 0,
+        grammar: 0,
+        vocab: 0,
+        spelling: 0,
+        answered: 0
+      };
+
+      QUESTIONS.forEach(q => {
+        const ans = state.answers[q.id];
+        if (ans) {
+          totals.answered++;
+          if (ans === q.answer) {
+            totals.total++;
+            totals[q.section]++;
+          }
+        }
+      });
+
+      return totals;
+    }
+
+    function updateHud() {
+      const scores = calculateScores();
+      const totalQ = QUESTIONS.length;
+      const pct = Math.round((scores.answered / totalQ) * 100);
+
+      const bar = document.getElementById('progress-bar');
+      const txt = document.getElementById('progress-text');
+      const scoreVal = document.getElementById('hud-score-val');
+      const scorePill = document.getElementById('live-score-pill');
+      const pageTitle = document.getElementById('hud-page-title');
+
+      if (bar) bar.style.width = `${pct}%`;
+      if (txt) txt.textContent = `${scores.answered} / ${totalQ}`;
+      if (pageTitle) pageTitle.textContent = PAGE_TITLES[state.currentPage] || '';
+
+      if (scoreVal) {
+        scoreVal.textContent =
+          state.mode === 'instant' || state.submitted ? scores.total : '?';
+      }
+      if (scorePill) {
+        scorePill.title =
+          state.mode === 'instant' || state.submitted
+            ? 'درجتك الحالية'
+            : 'ستظهر الدرجة بعد تسليم الاختبار';
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 3D PAGE-FLIP NAVIGATION & BOTTOM DOTS
+     * =========================================================================
+     */
+    function updateBookStack() {
+      for (let i = 0; i < state.totalPages; i++) {
+        const leaf = document.getElementById(`leaf-${i}`);
+        if (!leaf) continue;
+
+        if (i < state.currentPage) {
+          leaf.classList.add('flipped');
+          leaf.style.zIndex = 10 + i;
+          setTimeout(() => {
+            if (i < state.currentPage) {
+              leaf.classList.add('settled-flipped');
+            }
+          }, 680);
+        } else {
+          leaf.classList.remove('settled-flipped');
+          void leaf.offsetWidth;
+          leaf.classList.remove('flipped');
+          leaf.style.zIndex = 30 + (state.totalPages - i);
+        }
+      }
+
+      const prevBtn = document.getElementById('btn-prev');
+      const nextBtn = document.getElementById('btn-next');
+      if (prevBtn) prevBtn.disabled = state.currentPage === 0;
+      if (nextBtn) nextBtn.disabled = state.currentPage === state.totalPages - 1;
+
+      renderPageDots();
+      updateHud();
+    }
+
+    function renderPageDots() {
+      const dotsContainer = document.getElementById('page-dots');
+      if (!dotsContainer) return;
+
+      const labels = ['1', '2', '3', '4', '5', '🏆'];
+      dotsContainer.innerHTML = labels
+        .map((label, idx) => {
+          const active = idx === state.currentPage;
+          const lockedResult = idx === 5 && !state.submitted;
+          const activeClasses = active
+            ? 'bg-[#5d8c42] text-white scale-110 shadow-sm'
+            : lockedResult
+            ? 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+            : 'bg-[#eef4e5] text-[#466c31] hover:bg-[#dce9cb]';
+
+          return `
+            <button
+              type="button"
+              onclick="${lockedResult ? 'attemptFinishTest()' : `goToPage(${idx})`}"
+              title="${PAGE_TITLES[idx]}"
+              class="w-8 h-8 rounded-full text-xs font-black flex items-center justify-center transition cursor-pointer shrink-0 ${activeClasses}"
+            >
+              ${label}
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function goToPage(pageIndex) {
+      const clamped = Math.max(0, Math.min(state.totalPages - 1, pageIndex));
+      if (clamped === state.currentPage) return;
+      initAudio();
+      playSound('flip');
+      state.currentPage = clamped;
+      updateBookStack();
+    }
+
+    function nextPage() {
+      if (state.currentPage === 4 && !state.submitted) {
+        attemptFinishTest();
+        return;
+      }
+      goToPage(state.currentPage + 1);
+    }
+
+    function prevPage() {
+      goToPage(state.currentPage - 1);
+    }
+
+    /**
+     * =========================================================================
+     * MODE SELECTION, MODALS & SPEECH SYNTHESIS
+     * =========================================================================
+     */
+    function setGameMode(mode) {
+      state.mode = mode;
+      const funBtn = document.getElementById('mode-fun-btn');
+      const examBtn = document.getElementById('mode-exam-btn');
+
+      if (funBtn && examBtn) {
+        if (mode === 'instant') {
+          funBtn.className = 'px-2 py-1 rounded-lg bg-[#5d8c42] text-white transition cursor-pointer';
+          examBtn.className = 'px-2 py-1 rounded-lg text-slate-600 hover:text-slate-800 transition cursor-pointer';
+        } else {
+          examBtn.className = 'px-2 py-1 rounded-lg bg-[#5d8c42] text-white transition cursor-pointer';
+          funBtn.className = 'px-2 py-1 rounded-lg text-slate-600 hover:text-slate-800 transition cursor-pointer';
+        }
+      }
+      refreshAllQuestionStates();
+      updateHud();
+    }
+
+    function speakPassage() {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(READING_PASSAGE_TEXT);
+        utter.lang = 'en-US';
+        utter.rate = 0.88;
+        const btn = document.getElementById('speak-btn');
+        if (btn) {
+          btn.innerHTML = '<span>🔊</span><span>جارٍ القراءة...</span>';
+          utter.onend = () => {
+            btn.innerHTML = '<span>🔊</span><span>استمع للنص (Listen)</span>';
+          };
+          utter.onerror = () => {
+            btn.innerHTML = '<span>🔊</span><span>استمع للنص (Listen)</span>';
+          };
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        console.warn('Speech synthesis unavailable:', err);
+      }
+    }
+
+    function togglePassageModal(show) {
+      const modal = document.getElementById('passage-modal');
+      if (!modal) return;
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * TEST SUBMISSION, CERTIFICATE GENERATION & RESET
+     * =========================================================================
+     */
+    function attemptFinishTest() {
+      const scores = calculateScores();
+      const remaining = QUESTIONS.length - scores.answered;
+      if (remaining > 0 && !state.submitted) {
+        const modal = document.getElementById('confirm-modal');
+        const txt = document.getElementById('confirm-modal-text');
+        if (txt) {
+          txt.textContent = `تبقى لديك ${remaining} سؤال/أسئلة لم تضع دائرة حول إجابتها بعد. هل تريد التسليم الآن أم العودة لإكمالها؟`;
+        }
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+      } else {
+        finalizeAndShowResults();
+      }
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function finalizeAndShowResults() {
+      closeConfirmModal();
+      state.submitted = true;
+      refreshAllQuestionStates();
+
+      const scores = calculateScores();
+      const totalQ = QUESTIONS.length;
+      const pct = Math.round((scores.total / totalQ) * 100);
+
+      const rawName = (document.getElementById('student-name')?.value || '').trim();
+      const rawClass = (document.getElementById('student-class')?.value || '').trim();
+
+      document.getElementById('cert-student-name').textContent =
+        rawName || 'بطل اللغة الإنجليزية';
+      document.getElementById('cert-student-class').textContent = rawClass
+        ? `الصف: ${rawClass}`
+        : 'Top Goal 3 • Unit 2';
+
+      document.getElementById('cert-score').textContent = `${scores.total}/${totalQ}`;
+      document.getElementById('cert-percent').textContent = `${pct}%`;
+
+      document.getElementById('breakdown-reading').textContent = `${scores.reading} / 5`;
+      document.getElementById('breakdown-grammar').textContent = `${scores.grammar} / 5`;
+      document.getElementById('breakdown-vocab').textContent = `${scores.vocab} / 5`;
+      document.getElementById('breakdown-spelling').textContent = `${scores.spelling} / 2`;
+
+      let headline = 'أداء رائع! واصل التقدم 🌟';
+      let stars = '⭐⭐⭐';
+      let feedback = 'محاولة جميلة جداً، راجع الإجابات والشرح لتحقق العلامة الكاملة!';
+
+      if (pct === 100) {
+        headline = 'ما شاء الله! بطل الـ FULL MARK 🏆';
+        stars = '⭐⭐⭐⭐⭐';
+        feedback = 'إبداع كامل ومتقن في جميع المهارات بلا أي خطأ!';
+      } else if (pct >= 85) {
+        headline = 'ممتاز جداً! أداء متفوق 🎉';
+        stars = '⭐⭐⭐⭐⭐';
+        feedback = 'نتيجة رائعة وقريبة جداً من العلامة الكاملة!';
+      } else if (pct >= 65) {
+        headline = 'جيد جداً! أحسنت يا بطل 👏';
+        stars = '⭐⭐⭐⭐';
+        feedback = 'بداية ممتازة! راجع شرح الأسئلة بالكتاب لتعزيز نقاطك.';
+      } else {
+        headline = 'محاولة شجاعة! يمكنك الأفضل 💪';
+        stars = '⭐⭐⭐';
+        feedback = 'لا تستسلم! راجع الترجمة وشرح الحل وجرّب الاختبار مجدداً.';
+      }
+
+      document.getElementById('cert-headline').textContent = headline;
+      document.getElementById('cert-stars').textContent = stars;
+      document.getElementById('cert-feedback').textContent = feedback;
+
+      goToPage(5);
+      playSound('fanfare');
+      if (pct >= 60) launchConfetti();
+    }
+
+    function reviewAnswers() {
+      goToPage(0);
+    }
+
+    function resetTest() {
+      state.answers = {};
+      state.submitted = false;
+      state.openExplanations = {};
+      state.showAllExplanations = false;
+      const explainAllBtn = document.getElementById('explain-all-toggle');
+      if (explainAllBtn) {
+        explainAllBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-black transition cursor-pointer';
+      }
+      renderAllQuestions();
+      goToPage(0);
+    }
+
+    /**
+     * =========================================================================
+     * SPARKLES & CONFETTI CELEBRATION
+     * =========================================================================
+     */
+    function spawnSparkles(x, y) {
+      const icons = ['⭐', '✨', '🌟', '💫'];
+      for (let i = 0; i < 6; i++) {
+        const el = document.createElement('span');
+        el.className = 'sparkle-particle';
+        el.textContent = icons[i % icons.length];
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+        const dist = 36 + Math.random() * 34;
+        el.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        el.style.setProperty('--ty', `${Math.sin(angle) * dist - 14}px`);
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 760);
+      }
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#5d8c42', '#f5a623', '#e67e22', '#38bdf8', '#f472b6', '#facc15'];
+      const pieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.5,
+        w: 7 + Math.random() * 6,
+        h: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 3.5,
+        vy: 2.6 + Math.random() * 3.4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 170) {
+          requestAnimationFrame(draw);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+
+    /**
+     * =========================================================================
+     * CONTROLS & INITIALIZATION
+     * =========================================================================
+     */
+    function setupControls() {
+      const soundBtn = document.getElementById('sound-toggle');
+      soundBtn.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        soundBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+        if (state.soundEnabled) initAudio();
+      });
+
+      window.addEventListener('keydown', e => {
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+          return;
+        }
+        if (e.key === 'ArrowLeft') nextPage();
+        if (e.key === 'ArrowRight') prevPage();
+      });
+
+      const viewport = document.getElementById('book-viewport');
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      viewport.addEventListener('touchstart', e => {
+        touchStartX = e.changedTouches[0].clientX;
+        touchStartY = e.changedTouches[0].clientY;
+      }, { passive: true });
+
+      viewport.addEventListener('touchend', e => {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) nextPage();
+          else prevPage();
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        const canvas = document.getElementById('confetti-canvas');
+        if (canvas) {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+      });
+    }
+
+    window.onload = function () {
+      renderAllQuestions();
+      updateBookStack();
+      setupControls();
+    };
+  </script>
+</body>
+</html>
